@@ -41,6 +41,20 @@ def test_init():
         assert home._connection is not None
 
 
+def test_init_passes_egress_id():
+    context = ConnectionContext(auth_token="auth_token", accesspoint_id="access_point_id")
+    with patch(
+        "homematicip.connection.connection_context.ConnectionContextBuilder.build_context_async",
+        new=AsyncMock(return_value=context),
+    ) as build_context:
+        home = Home()
+        home.init("access_point_id", "auth_token", egress_id="warp-main")
+
+    build_context.assert_awaited_once()
+    assert build_context.await_args.kwargs["egress_id"] == "warp-main"
+    assert home._connection_context is context
+
+
 def test_init_warns_when_lookup_false():
     """lookup=False is deprecated and ignored (the URL lookup always runs).
     Pass a pre-built context via init_with_context to skip the lookup."""
