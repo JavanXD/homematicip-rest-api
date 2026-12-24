@@ -25,7 +25,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Consolidate the duplicate CI workflows into the existing test workflow, covering pull requests and pushes to the default branch with one test matrix.
 - [x] Add scheduled CodeQL v4 analysis for Python with least-privilege workflow permissions.
 - [x] Pin third-party GitHub Actions to full commit SHAs and retain version comments for Dependabot updates.
-- [x] Add a scheduled `zizmor --pedantic` workflow for GitHub Actions security analysis using pinned security-tool dependencies.
+- [x] Add a scheduled `zizmor --pedantic` workflow for GitHub Actions security analysis using pinned security-tool dependencies. The first audit exposed overly broad workflow permissions, missing concurrency limits and unnamed jobs; those findings have been corrected.
 - [x] Disable persisted checkout credentials and restrict package publishing to published release events.
 - [x] Run `pip-audit` in the release workflow before package publishing.
 - [x] Automatically delete same-repository head branches after their pull requests are merged; never delete fork branches or the default branch.
