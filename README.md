@@ -125,7 +125,7 @@ By default, clients in one Python process use the same request budget and 429 co
 home.init(access_point_id, auth_token, egress_id="home-warp")
 ```
 
-Use the same opaque identifier for all clients that leave through the same public egress, and a different identifier for a different route. The identifier is a local grouping key, not an IP address, credential, or secret. Omitting it preserves the default process-wide coordinator. Coordination is process-local; separate processes or hosts are not synchronized.
+Use the same opaque identifier for all clients that leave through the same public egress, and a different identifier for a different route. The identifier is a local grouping key, not an IP address, credential, or secret. Omitting it preserves the default process-wide coordinator. `Retry-After` cooldowns are capped at 24 hours to prevent malformed or extreme response values from blocking requests indefinitely. Coordination is process-local; separate processes or hosts are not synchronized.
 
 The async API accepts the same argument:
 
