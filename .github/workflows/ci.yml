@@ -6,7 +6,6 @@ on:
     branches:
       - master
       - main
-      - "feat/**"
   workflow_dispatch:
 
 permissions:
