@@ -116,6 +116,13 @@ def test_extreme_retry_after_is_capped_to_one_day():
         coordinator.record_throttled("999999999999999999999999999999999999999999")
         assert coordinator.cooldown_remaining() == 86400.0
 
+def test_oversized_integer_retry_after_is_capped_without_overflow():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(cooldown=45)
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled(10**1000)
+        assert coordinator.cooldown_remaining() == 86400.0
+
 
 def test_far_future_retry_after_date_is_capped_to_one_day():
     coordinator = ThrottleCoordinator(cooldown=45)
