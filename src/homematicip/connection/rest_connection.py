@@ -157,9 +157,10 @@ class RestConnection:
                     dict(response.headers),
                     self._redact_response_body(response.text),
                 )
-                get_throttle_coordinator(self._context.egress_id).record_throttled(
-                    response.headers.get("Retry-After")
-                )
+                coordinator = getattr(self, "_throttle_coordinator", None)
+                if coordinator is None:
+                    coordinator = get_throttle_coordinator(self._context.egress_id)
+                coordinator.record_throttled(response.headers.get("Retry-After"))
                 raise HmipThrottlingError
 
             response.raise_for_status()
