@@ -17,14 +17,14 @@ class RateLimitedRestConnection(RestConnection):
         fill_rate: int = RATE_LIMITER_FILL_RATE,
         httpx_client_session: httpx2.AsyncClient | None = None,
     ):
-        """Initialize a REST connection using a shared request governor.
+        """Initialize a REST connection using its egress-scoped request governor.
 
-        Custom token settings create a dedicated coordinator for backwards
-        compatibility. Default clients share one process-wide request budget.
+        Explicit custom limiter settings retain an isolated coordinator. Normal
+        clients share the coordinator selected by context.egress_id.
         """
         super().__init__(context, httpx_client_session=httpx_client_session)
         if tokens == RATE_LIMITER_TOKENS and fill_rate == RATE_LIMITER_FILL_RATE:
-            self._throttle_coordinator = get_throttle_coordinator()
+            self._throttle_coordinator = get_throttle_coordinator(context.egress_id)
         else:
             self._throttle_coordinator = ThrottleCoordinator(
                 tokens=tokens, fill_rate=fill_rate
@@ -36,6 +36,6 @@ class RateLimitedRestConnection(RestConnection):
         data: dict | None = None,
         custom_header: dict | None = None,
     ) -> RestResult:
-        """Wait for the shared request budget, then post to the cloud."""
+        """Wait for the egress-scoped request budget, then post to the cloud."""
         await self._throttle_coordinator.wait_for_request()
         return await super().async_post(url, data, custom_header)
