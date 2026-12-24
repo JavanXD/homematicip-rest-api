@@ -1,20 +1,39 @@
-"""Process-wide request governor for the Homematic IP Cloud.
+"""Egress-scoped request governors for the Homematic IP Cloud.
 
-The cloud throttles by public egress IP. A process-wide coordinator prevents
-multiple access-point clients in the same Home Assistant process from each
-using an independent request budget.
+Coordinators are process-local. Supply the same stable egress_id to clients
+that share a public egress and different IDs to clients using different routes.
 """
 import asyncio
 import threading
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 from homematicip.connection import RATE_LIMITER_FILL_RATE, RATE_LIMITER_TOKENS
 
 THROTTLE_COOLDOWN = 900.0
 
 
+def _retry_after_seconds(value: str | int | float | None) -> float | None:
+    """Parse the standard Retry-After delta-seconds or HTTP-date value."""
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+        return max(0.0, seconds) if seconds >= 0 else None
+    except (TypeError, ValueError):
+        pass
+    try:
+        retry_at = parsedate_to_datetime(str(value))
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+        return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 class ThrottleCoordinator:
-    """Share a request budget and 429 cooldown across all clients in a process."""
+    """Share a token budget and 429 cooldown for one egress route."""
 
     def __init__(
         self,
@@ -36,11 +55,14 @@ class ThrottleCoordinator:
         self._throttled_until = 0.0
         self._lock = threading.Lock()
 
-    def record_throttled(self) -> None:
-        """Extend the shared cooldown after a cloud 429 response."""
+    def record_throttled(self, retry_after: str | int | float | None = None) -> None:
+        """Extend cooldown using Retry-After when valid, otherwise the safe default."""
+        delay = _retry_after_seconds(retry_after)
+        if delay is None:
+            delay = self.cooldown
         with self._lock:
             self._throttled_until = max(
-                self._throttled_until, time.monotonic() + self.cooldown
+                self._throttled_until, time.monotonic() + delay
             )
 
     def cooldown_remaining(self) -> float:
@@ -61,7 +83,6 @@ class ThrottleCoordinator:
                 return cooldown_remaining
 
             if self._tokens == self.capacity:
-                # A full bucket cannot bank refill time for later requests.
                 self._updated_at = now
             else:
                 elapsed = max(0.0, now - self._updated_at)
@@ -76,7 +97,6 @@ class ThrottleCoordinator:
             if self._tokens:
                 self._tokens -= 1
                 return None
-
             return max(0.01, self.fill_rate - (now - self._updated_at))
 
     async def wait_for_request(self) -> None:
@@ -95,24 +115,34 @@ class ThrottleCoordinator:
             await asyncio.sleep(remaining)
 
 
-_default_coordinator = ThrottleCoordinator()
+_registry_lock = threading.Lock()
+_coordinators: dict[str, ThrottleCoordinator] = {}
 
 
-def get_throttle_coordinator() -> ThrottleCoordinator:
-    """Return the process-wide coordinator shared by all default clients."""
-    return _default_coordinator
+def get_throttle_coordinator(egress_id: str | None = None) -> ThrottleCoordinator:
+    """Return the coordinator for an egress ID; None selects the legacy default."""
+    key = egress_id or "default"
+    with _registry_lock:
+        coordinator = _coordinators.get(key)
+        if coordinator is None:
+            coordinator = ThrottleCoordinator()
+            _coordinators[key] = coordinator
+        return coordinator
 
 
-def record_throttled() -> None:
-    """Record a cloud 429 for every client in this process."""
-    _default_coordinator.record_throttled()
+def record_throttled(
+    retry_after: str | int | float | None = None,
+    egress_id: str | None = None,
+) -> None:
+    """Record a 429 for clients sharing the selected egress."""
+    get_throttle_coordinator(egress_id).record_throttled(retry_after)
 
 
-def throttle_cooldown_remaining() -> float:
-    """Return seconds remaining in the process-wide cloud cooldown."""
-    return _default_coordinator.cooldown_remaining()
+def throttle_cooldown_remaining(egress_id: str | None = None) -> float:
+    """Return seconds remaining for the selected egress."""
+    return get_throttle_coordinator(egress_id).cooldown_remaining()
 
 
-def clear_throttled() -> None:
-    """Clear the process-wide cooldown. Intended for tests and recovery."""
-    _default_coordinator.clear_throttled()
+def clear_throttled(egress_id: str | None = None) -> None:
+    """Clear cooldown for the selected egress. Intended for tests and recovery."""
+    get_throttle_coordinator(egress_id).clear_throttled()
