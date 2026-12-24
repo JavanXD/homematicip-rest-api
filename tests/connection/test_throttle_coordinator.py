@@ -274,6 +274,8 @@ async def test_wait_for_request_propagates_cancellation_while_waiting(mocker):
     assert coordinator._try_acquire() is None
 
     sleeping = asyncio.Event()
+    release_sleep = asyncio.Event()
+
     async def blocked_sleep(_delay):
         sleeping.set()
         await release_sleep.wait()
