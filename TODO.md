@@ -28,8 +28,8 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 ## Validation status
 
 - GitHub Actions CI now runs on Python 3.12 and 3.13. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
-- The full pytest run on Python 3.13 reported two failures in the first 16% of tests before the run was cancelled by a newer push. The failure details still need to be captured and fixed.
-- CI now uses `--maxfail=2` so the first failures are surfaced quickly rather than spending several minutes on a known-broken run.
+- CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200); the fix is committed and awaits CI rerun.
+- CI uses `--maxfail=2` so failures are surfaced quickly.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
 ## Remaining validation and integration work
@@ -37,7 +37,8 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Add a regression test proving `get_current_state_async_with_retry` consults only its own egress coordinator. Test authored; execution still pending.
 - [x] Add a recovery regression test proving a recorded 429 cooldown is not followed by a second, redundant exponential-backoff sleep. Test authored; execution still pending.
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
-- [ ] Resolve the two pytest failures reported by the latest CI run, then confirm the complete suite passes on Python 3.12 and 3.13.
+- [x] Resolve the two pytest failures caused by missing `status_code` attributes in mocked lookup responses. Fix committed; CI rerun pending.
+- [ ] Confirm the complete suite passes on Python 3.12 and 3.13.
 - [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
