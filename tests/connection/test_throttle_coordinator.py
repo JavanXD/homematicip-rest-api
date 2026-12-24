@@ -2,15 +2,15 @@ from unittest.mock import patch
 
 import pytest
 
+from homematicip.connection.connection_context import ConnectionContext
+from homematicip.connection.connection_url_resolver import ConnectionUrlResolver
+from homematicip.connection.rate_limited_rest_connection import RateLimitedRestConnection
 from homematicip.connection.throttling import (
     ThrottleCoordinator,
     clear_throttled,
     get_throttle_coordinator,
     throttle_cooldown_remaining,
 )
-from homematicip.connection.connection_context import ConnectionContext
-from homematicip.connection.rate_limited_rest_connection import RateLimitedRestConnection
-from homematicip.connection.connection_url_resolver import ConnectionUrlResolver
 from homematicip.exceptions.connection_exceptions import HmipThrottlingError
 
 
