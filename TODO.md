@@ -12,7 +12,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Apply the same egress coordinator to REST 429 responses.
 - [x] Scope post-429 state-refresh retry waits to the connection's own egress ID.
 - [x] Apply the same egress coordinator to WebSocket reconnect handshakes and count handshakes against the request budget.
-- [x] Honor a valid standard `Retry-After` delta-seconds or HTTP-date value. Fall back to the existing 900-second cooldown when the header is absent or invalid.
+- [x] Honor standard `Retry-After` delta-seconds or HTTP-date values, falling back to 900 seconds when absent or invalid and capping extreme values at 24 hours.
 - [x] Ensure a later 429 extends, but never shortens, an active cooldown.
 - [x] Preserve fractional token refill time and use monotonic time for rate calculations.
 - [x] Keep custom REST limiter settings isolated for backwards compatibility.
@@ -20,7 +20,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Avoid stacking exponential backoff on top of an already-recorded 429 cooldown; the retry loop now waits on the shared deadline once.
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
 - [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
-- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, safe 429 logging, and forwarding `egress_id` through `Home.init()`.
+- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, safe 429 logging, bounded `Retry-After` parsing, and forwarding `egress_id` through `Home.init()`.
 - [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, pip-audit dependency vulnerability scanning, and the complete pytest suite.
 - [x] Avoid duplicate CI runs on feature-branch pushes and pull-request events; PRs run once through `pull_request`, while direct pushes to the default branch remain covered.
 - [x] Add scheduled CodeQL analysis for Python with least-privilege workflow permissions.
@@ -32,7 +32,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - GitHub Actions CI now runs on Python 3.12 and 3.13. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
 - CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200).
 - Review of the WebSocket 429 regression test also found its `MagicMock` context supplied a mock-valued `egress_id`; it now explicitly exercises the backwards-compatible default coordinator.
-- The lookup and WebSocket fixture corrections are committed. The public initialization API and README documentation for `egress_id` are also committed; current CI is validating them.
+- The lookup and WebSocket fixture corrections are committed. The public initialization API and `egress_id` documentation are committed. The `Retry-After` parser now rejects non-standard numeric strings and caps delta-seconds and HTTP-date values at 24 hours, with regression tests; current CI is validating the latest changes.
 - CI uses `--maxfail=2` so failures are surfaced quickly.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
