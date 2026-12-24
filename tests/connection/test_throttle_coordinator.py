@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from unittest.mock import patch
@@ -264,3 +265,84 @@ async def test_rest_429_log_does_not_expose_unrelated_response_headers(mocker, c
     assert "do-not-log" not in caplog.text
     assert "sensitive-value" not in caplog.text
     clear_throttled(egress_id)
+
+
+
+@pytest.mark.asyncio
+async def test_wait_for_request_propagates_cancellation_while_waiting(mocker):
+    coordinator = ThrottleCoordinator(tokens=1, fill_rate=60)
+    assert coordinator._try_acquire() is None
+
+    sleeping = asyncio.Event()
+    release_sleep = asyncio.Event()
+
+    async def blocked_sleep(_delay):
+        sleeping.set()
+        await release_sleep.wait()
+
+    mocker.patch(
+        "homematicip.connection.throttling.asyncio.sleep",
+        side_effect=blocked_sleep,
+    )
+    task = asyncio.create_task(coordinator.wait_for_request())
+    await asyncio.wait_for(sleeping.wait(), timeout=1)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.asyncio
+async def test_wait_for_cooldown_propagates_cancellation(mocker):
+    coordinator = ThrottleCoordinator(cooldown=60)
+    coordinator.record_throttled("60")
+
+    sleeping = asyncio.Event()
+
+    async def blocked_sleep(_delay):
+        sleeping.set()
+        await asyncio.Event().wait()
+
+    mocker.patch(
+        "homematicip.connection.throttling.asyncio.sleep",
+        side_effect=blocked_sleep,
+    )
+    task = asyncio.create_task(coordinator.wait_for_cooldown())
+    await asyncio.wait_for(sleeping.wait(), timeout=1)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.asyncio
+async def test_websocket_stop_cancels_reconnect_while_waiting_for_cooldown(mocker):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from homematicip.connection.connection_context import ConnectionContext
+    from homematicip.connection.throttling import ThrottleCoordinator
+    from homematicip.connection.websocket_handler import WebsocketHandler
+
+    coordinator = ThrottleCoordinator(cooldown=60)
+    coordinator.record_throttled("60")
+    entered_wait = asyncio.Event()
+
+    async def wait_for_cooldown():
+        entered_wait.set()
+        await asyncio.Event().wait()
+
+    coordinator.wait_for_cooldown = AsyncMock(side_effect=wait_for_cooldown)
+    mocker.patch(
+        "homematicip.connection.websocket_handler.get_throttle_coordinator",
+        return_value=coordinator,
+    )
+
+    handler = WebsocketHandler()
+    await handler.start(ConnectionContext(websocket_url="wss://example.invalid"))
+    await asyncio.wait_for(entered_wait.wait(), timeout=1)
+
+    await asyncio.wait_for(handler.stop(), timeout=1)
+
+    assert not handler.is_running()
+    assert handler._reconnect_task is None
