@@ -20,6 +20,9 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
 - [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, and safe 429 logging. Tests are authored but not yet executed.
+- [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, and the complete pytest suite.
+- [x] Add scheduled CodeQL analysis for Python with least-privilege workflow permissions.
+- [x] Increase Dependabot checks from monthly to weekly and add a seven-day cooldown for version updates.
 
 ## Validation status
 
@@ -32,6 +35,8 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Add a regression test proving `get_current_state_async_with_retry` consults only its own egress coordinator. Test authored; execution still pending.
 - [x] Add a recovery regression test proving a recorded 429 cooldown is not followed by a second, redundant exponential-backoff sleep. Test authored; execution still pending.
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
+- [ ] Confirm the new CI workflow runs successfully on this branch and resolve any baseline lint/test failures.
+- [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
