@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from unittest.mock import patch
 
 import pytest
@@ -73,6 +75,13 @@ def test_retry_after_delta_seconds_overrides_fallback_cooldown():
     with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
         coordinator.record_throttled("35")
         assert coordinator.cooldown_remaining() == 35.0
+
+
+def test_retry_after_http_date_is_supported():
+    coordinator = ThrottleCoordinator(cooldown=900)
+    retry_at = datetime.now(timezone.utc) + timedelta(seconds=30)
+    coordinator.record_throttled(format_datetime(retry_at, usegmt=True))
+    assert 20.0 <= coordinator.cooldown_remaining() <= 30.0
 
 
 def test_invalid_retry_after_uses_fallback_cooldown():
