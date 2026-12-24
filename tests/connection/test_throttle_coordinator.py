@@ -112,3 +112,81 @@ def test_lookup_429_records_retry_after_for_selected_egress(mocker):
 
     assert 41.0 <= throttle_cooldown_remaining(egress_id) <= 42.0
     clear_throttled(egress_id)
+
+
+@pytest.mark.asyncio
+async def test_state_refresh_retry_uses_its_connection_egress(mocker):
+    from homematicip.async_home import AsyncHome
+    from homematicip.connection.connection_context import ConnectionContext
+    from homematicip.exceptions.connection_exceptions import HmipAuthenticationError
+
+    home = AsyncHome()
+    home._connection_context = ConnectionContext(egress_id="warp-state-refresh")
+    cooldown = mocker.patch(
+        "homematicip.async_home.throttle_cooldown_remaining", return_value=0.0
+    )
+
+    async def fail_authentication(*, clear_config=False):
+        raise HmipAuthenticationError("invalid credentials")
+
+    home.get_current_state_async = fail_authentication
+
+    with pytest.raises(HmipAuthenticationError):
+        await home.get_current_state_async_with_retry()
+
+    cooldown.assert_called_once_with("warp-state-refresh")
+
+
+@pytest.mark.asyncio
+async def test_websocket_handshake_429_records_retry_after_for_egress(mocker):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    import aiohttp
+
+    from homematicip.connection.connection_context import ConnectionContext
+    from homematicip.connection.websocket_handler import WebsocketHandler
+
+    egress_id = "test-websocket-429"
+    coordinator = get_throttle_coordinator(egress_id)
+    coordinator.clear_throttled()
+
+    request_info = mocker.Mock()
+    handshake_error = aiohttp.WSServerHandshakeError(
+        request_info,
+        (),
+        status=429,
+        message="Too Many Requests",
+        headers={"Retry-After": "42"},
+    )
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def ws_connect(self, *_args, **_kwargs):
+            raise handshake_error
+
+    handler = WebsocketHandler()
+    handler._handle_reconnect = AsyncMock(side_effect=handler._stop_event.set)
+    mocker.patch(
+        "homematicip.connection.websocket_handler.aiohttp.ClientSession",
+        return_value=FakeSession(),
+    )
+    mocker.patch(
+        "homematicip.connection.websocket_handler.asyncio.sleep",
+        new=AsyncMock(),
+    )
+
+    await handler._connect(
+        ConnectionContext(
+            websocket_url="wss://example.invalid",
+            egress_id=egress_id,
+        )
+    )
+
+    assert 41.0 <= coordinator.cooldown_remaining() <= 42.0
+    coordinator.clear_throttled()
