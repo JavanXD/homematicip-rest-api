@@ -363,7 +363,8 @@ async def test_get_current_state_async_with_retry_does_not_double_wait_after_429
         if calls == 1:
             record_throttled(egress_id="single-wait-route")
             raise HmipThrottlingError
-\n    async def fake_sleep(delay):
+
+    async def fake_sleep(delay):
         sleeps.append(delay)
         clear_throttled("single-wait-route")
 
