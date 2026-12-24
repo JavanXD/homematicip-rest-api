@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import timedelta
@@ -43,16 +44,21 @@ def test_init():
 
 def test_init_passes_egress_id():
     context = ConnectionContext(auth_token="auth_token", accesspoint_id="access_point_id")
-    with patch(
-        "homematicip.connection.connection_context.ConnectionContextBuilder.build_context_async",
-        new=AsyncMock(return_value=context),
-    ) as build_context:
-        home = Home()
-        home.init("access_point_id", "auth_token", egress_id="warp-main")
+    home = Home()
+    loop = home._get_or_create_loop()
+    try:
+        with patch(
+            "homematicip.connection.connection_context.ConnectionContextBuilder.build_context_async",
+            new=AsyncMock(return_value=context),
+        ) as build_context:
+            home.init("access_point_id", "auth_token", egress_id="warp-main")
 
-    build_context.assert_awaited_once()
-    assert build_context.await_args.kwargs["egress_id"] == "warp-main"
-    assert home._connection_context is context
+        build_context.assert_awaited_once()
+        assert build_context.await_args.kwargs["egress_id"] == "warp-main"
+        assert home._connection_context is context
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)
 
 
 def test_init_warns_when_lookup_false():
