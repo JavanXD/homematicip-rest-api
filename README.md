@@ -117,6 +117,22 @@ async def main():
 asyncio.run(main())
 ```
 
+## Shared cloud throttling by network egress
+
+By default, clients in one Python process use the same request budget and 429 cooldown. If an application uses multiple outbound routes, pass a stable `egress_id` when initializing each home:
+
+```python
+home.init(access_point_id, auth_token, egress_id="home-warp")
+```
+
+Use the same opaque identifier for all clients that leave through the same public egress, and a different identifier for a different route. The identifier is a local grouping key, not an IP address, credential, or secret. Omitting it preserves the default process-wide coordinator. Coordination is process-local; separate processes or hosts are not synchronized.
+
+The async API accepts the same argument:
+
+```python
+await home.init_async(access_point_id, auth_token, egress_id="home-warp")
+```
+
 ## Events
 
 It is also possible to receive push notifications over a websocket connection. Events are only
