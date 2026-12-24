@@ -351,6 +351,34 @@ async def test_get_current_state_async_with_retry_waits_out_a_throttle_seen_else
 
 
 @pytest.mark.asyncio
+async def test_get_current_state_async_with_retry_does_not_double_wait_after_429(fake_home: Home):
+    """A recorded 429 cooldown replaces, rather than stacks with, retry backoff."""
+    fake_home._connection_context.egress_id = "single-wait-route"
+    calls = 0
+    sleeps = []
+
+    async def throttled_then_ok(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            record_throttled(egress_id="single-wait-route")
+            raise HmipThrottlingError()
+        return None
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        clear_throttled("single-wait-route")
+
+    with patch.object(fake_home, "get_current_state_async", new=throttled_then_ok), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry(initial_delay=2, max_delay=1500)
+
+    assert calls == 2
+    assert len(sleeps) == 1
+    assert 890 < sleeps[0] <= 900
+
+
+@pytest.mark.asyncio
 async def test_get_current_state_async_with_retry_only_waits_for_matching_egress(fake_home: Home):
     """A throttle on another egress must not delay this home's state refresh."""
     fake_home._connection_context.egress_id = "retry-route"
