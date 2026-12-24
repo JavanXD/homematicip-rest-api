@@ -21,19 +21,21 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
 - [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, safe 429 logging, bounded `Retry-After` parsing, and forwarding `egress_id` through `Home.init()`.
-- [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, pip-audit dependency vulnerability scanning, and the complete pytest suite.
-- [x] Avoid duplicate CI runs on feature-branch pushes and pull-request events; PRs run once through `pull_request`, while direct pushes to the default branch remain covered.
-- [x] Add scheduled CodeQL analysis for Python with least-privilege workflow permissions.
+- [x] Extend the existing CI workflow for Python 3.12/3.13/3.14, Ruff, pip-audit dependency vulnerability scanning, and the complete pytest suite.
+- [x] Consolidate the duplicate CI workflows into the existing test workflow, covering pull requests and pushes to the default branch with one test matrix.
+- [x] Add scheduled CodeQL v4 analysis for Python with least-privilege workflow permissions.
+- [x] Pin third-party GitHub Actions to full commit SHAs and retain version comments for Dependabot updates.
+- [x] Run `pip-audit` in the release workflow before package publishing.
 - [x] Automatically delete same-repository head branches after their pull requests are merged; never delete fork branches or the default branch.
 - [x] Increase Dependabot checks from monthly to weekly and add a seven-day cooldown for version updates.
 
 ## Validation status
 
-- GitHub Actions CI now runs on Python 3.12 and 3.13. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
+- GitHub Actions CI now runs on Python 3.12, 3.13 and 3.14. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
 - CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200).
 - Review of the WebSocket 429 regression test also found its `MagicMock` context supplied a mock-valued `egress_id`; it now explicitly exercises the backwards-compatible default coordinator.
 - The lookup and WebSocket fixture corrections are committed. The public initialization API and `egress_id` documentation are committed. The `Retry-After` parser now rejects non-standard numeric strings and caps delta-seconds and HTTP-date values at 24 hours, with regression tests; current CI is validating the latest changes.
-- CI uses `--maxfail=2` so failures are surfaced quickly.
+- The consolidated CI workflow uses `--maxfail=2` so failures are surfaced quickly and avoids running the same test suite twice.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
 ## Remaining validation and integration work
