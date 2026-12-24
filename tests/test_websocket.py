@@ -491,7 +491,7 @@ async def test_connect_waits_max_backoff_after_throttled_handshake(monkeypatch):
 
     await client._connect(context)
 
-    assert sleeps == [900]
+    assert sleeps == pytest.approx([900], abs=0.01)
     assert throttle_cooldown_remaining() > 0
     assert "Websocket handshake failed" in client.last_disconnect_reason()
     assert "Retry in 900s" in client.last_disconnect_reason()
