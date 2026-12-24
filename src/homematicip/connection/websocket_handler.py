@@ -16,7 +16,10 @@ from homematicip.connection import (
     get_ssl_verify,
 )
 from homematicip.connection.connection_context import ConnectionContext
-from homematicip.connection.throttling import record_throttled
+from homematicip.connection.throttling import (
+    get_throttle_coordinator,
+    record_throttled,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -141,6 +144,8 @@ class WebsocketHandler:
             connected_at = None
             throttled = False
             try:
+                # A 429 applies to every client sharing this process and egress.
+                await get_throttle_coordinator().wait_for_cooldown()
                 if self._reconnect_attempt_count >= self.RELOOKUP_AFTER_ATTEMPTS:
                     await self._relookup_context(context)
                 LOGGER.info("Connect to %s", context.websocket_url)
