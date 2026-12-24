@@ -172,7 +172,7 @@ async def test_websocket_handshake_429_records_retry_after_for_egress(mocker):
             raise handshake_error
 
     handler = WebsocketHandler()
-    handler._handle_reconnect = AsyncMock(side_effect=handler._stop_event.set)
+    handler._handle_reconnect = AsyncMock(\n        side_effect=lambda *_args: handler._stop_event.set()\n    )
     mocker.patch(
         "homematicip.connection.websocket_handler.aiohttp.ClientSession",
         return_value=FakeSession(),
