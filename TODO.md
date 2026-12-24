@@ -20,15 +20,15 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 
 ## Validation status
 
-- GitHub Actions: no workflow runs were returned for the current PR head at the last check.
-- Local execution: unavailable because this environment could not resolve github.com to clone the repository.
+- GitHub Actions: no workflow runs were returned for the latest branch commit (`4f83218165bef4d2712acadac792572ba2009dbf`).
+- Local execution: not performed in this environment. No passing test or lint result is claimed.
 - No tests are marked as passing until CI or a local test run confirms them.
 
 ## Remaining validation and integration work
 
-- [ ] Add a regression test proving `get_current_state_async_with_retry` waits only for its own egress coordinator.
+- [x] Add a regression test proving `get_current_state_async_with_retry` consults only its own egress coordinator. Test authored; execution still pending.
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
-- [ ] Verify the aiohttp WebSocket handshake 429 path with a mocked `WSServerHandshakeError`, including `Retry-After`.
+- [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
