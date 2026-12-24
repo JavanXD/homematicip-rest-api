@@ -274,8 +274,6 @@ async def test_wait_for_request_propagates_cancellation_while_waiting(mocker):
     assert coordinator._try_acquire() is None
 
     sleeping = asyncio.Event()
-    release_sleep = asyncio.Event()
-
     async def blocked_sleep(_delay):
         sleeping.set()
         await release_sleep.wait()
@@ -317,7 +315,6 @@ async def test_wait_for_cooldown_propagates_cancellation(mocker):
 
 @pytest.mark.asyncio
 async def test_websocket_stop_cancels_reconnect_while_waiting_for_cooldown(mocker):
-    import asyncio
     from unittest.mock import AsyncMock
 
     from homematicip.connection.connection_context import ConnectionContext
