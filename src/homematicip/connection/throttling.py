@@ -6,7 +6,7 @@ that share a public egress and different IDs to clients using different routes.
 import asyncio
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 from homematicip.connection import RATE_LIMITER_FILL_RATE, RATE_LIMITER_TOKENS
@@ -26,8 +26,8 @@ def _retry_after_seconds(value: str | int | float | None) -> float | None:
     try:
         retry_at = parsedate_to_datetime(str(value))
         if retry_at.tzinfo is None:
-            retry_at = retry_at.replace(tzinfo=timezone.utc)
-        return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+            retry_at = retry_at.replace(tzinfo=UTC)
+        return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
     except (TypeError, ValueError, OverflowError):
         return None
 
@@ -101,7 +101,8 @@ class ThrottleCoordinator:
 
     async def wait_for_request(self) -> None:
         """Wait until a shared request token is available and cooldown has ended."""
-        while (delay := self._try_acquire()) is not None:
+        # Re-check after sleeping because another caller can extend the shared cooldown.
+        while (delay := self._try_acquire()) is not None:  # noqa: ASYNC110
             await asyncio.sleep(delay)
 
     def wait_for_request_sync(self) -> None:
@@ -111,7 +112,8 @@ class ThrottleCoordinator:
 
     async def wait_for_cooldown(self) -> None:
         """Wait until a previously observed cloud throttle has expired."""
-        while (remaining := self.cooldown_remaining()) > 0:
+        # Re-check because a concurrent 429 can extend the shared deadline.
+        while (remaining := self.cooldown_remaining()) > 0:  # noqa: ASYNC110
             await asyncio.sleep(remaining)
 
 
