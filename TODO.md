@@ -29,7 +29,9 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 ## Validation status
 
 - GitHub Actions CI now runs on Python 3.12 and 3.13. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
-- CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200); the fix is committed and awaits CI rerun.
+- CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200).
+- Review of the WebSocket 429 regression test also found its `MagicMock` context supplied a mock-valued `egress_id`; it now explicitly exercises the backwards-compatible default coordinator.
+- Both test-fixture corrections are committed; a fresh CI run is pending.
 - CI uses `--maxfail=2` so failures are surfaced quickly.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
