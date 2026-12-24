@@ -26,10 +26,13 @@ def _retry_after_seconds(value: str | int | float | None) -> float | None:
     if value is None:
         return None
 
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        seconds = float(value)
-        if math.isfinite(seconds) and seconds >= 0:
-            return min(seconds, MAX_RETRY_AFTER_SECONDS)
+    if isinstance(value, int) and not isinstance(value, bool):
+        if value >= 0:
+            return float(min(value, int(MAX_RETRY_AFTER_SECONDS)))
+        return None
+    if isinstance(value, float):
+        if math.isfinite(value) and value >= 0:
+            return min(value, MAX_RETRY_AFTER_SECONDS)
         return None
 
     text = str(value).strip()
