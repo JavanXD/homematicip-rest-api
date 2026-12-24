@@ -153,8 +153,8 @@ class RestConnection:
 
             if response.status_code == THROTTLE_STATUS_CODE:
                 LOGGER.error(
-                    "Got error 429 (Throttling active). Response headers: %s. Response body: %s",
-                    dict(response.headers),
+                    "Got error 429 (Throttling active). Retry-After: %s. Response body: %s",
+                    response.headers.get("Retry-After", "<absent>"),
                     self._redact_response_body(response.text),
                 )
                 coordinator = getattr(self, "_throttle_coordinator", None)
