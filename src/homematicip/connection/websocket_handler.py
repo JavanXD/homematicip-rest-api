@@ -204,7 +204,8 @@ class WebsocketHandler:
                 # The shared cooldown is already recorded from the handshake response.
                 backoff = self.MAX_BACKOFF
             await self._handle_reconnect(f"{reason}. Retry in {backoff}s.")
-            await asyncio.sleep(backoff)
+            delay = min(backoff, coordinator.cooldown_remaining()) if throttled else backoff
+            await asyncio.sleep(delay)
             backoff = min(backoff * 2, self.MAX_BACKOFF)
 
     async def _relookup_context(self, context: ConnectionContext) -> None:
