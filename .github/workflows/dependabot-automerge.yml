@@ -1,0 +1,73 @@
+name: Dependabot auto-merge
+
+on:
+  # zizmor: ignore[dangerous-triggers] -- This workflow never checks out or executes PR code; it only reads Dependabot metadata and merges narrowly-scoped tooling updates after checks pass.
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    name: Merge eligible low-risk tooling updates
+    if: >-
+      github.repository == 'JavanXD/homematicip-rest-api' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch
+    permissions:
+      contents: write # Required to merge the bot pull request.
+      pull-requests: write # Required to read and merge the pull request.
+      checks: read # Required to wait for CI results.
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Dependabot update metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
+        with:
+          github-token: ${{ github.token }}
+      - name: Wait for checks and merge low-risk tooling updates
+        if: >-
+          (
+            steps.metadata.outputs.package-ecosystem == 'github-actions' ||
+            (
+              steps.metadata.outputs.package-ecosystem == 'pip' &&
+              (
+                contains(steps.metadata.outputs.dependency-names, 'ruff') ||
+                contains(steps.metadata.outputs.dependency-names, 'pip-audit') ||
+                contains(steps.metadata.outputs.dependency-names, 'zizmor') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest-asyncio') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest-cov') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest-aiohttp') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest-rerunfailures') ||
+                contains(steps.metadata.outputs.dependency-names, 'pytest-mock')
+              )
+            )
+          ) &&
+          (
+            steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+            steps.metadata.outputs.update-type == 'version-update:semver-minor'
+          ) &&
+          steps.metadata.outputs.maintainer-changes != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr checks "$PR_URL" --watch
+          CHECK_COUNT="$(gh pr checks "$PR_URL" --json name --jq 'length')"
+          if [[ "$CHECK_COUNT" -lt 1 ]]; then
+            echo "No checks were reported; refusing to auto-merge."
+            exit 1
+          fi
+          CURRENT_HEAD_SHA="$(gh pr view "$PR_URL" --json headRefOid --jq .headRefOid)"
+          if [[ "$CURRENT_HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "Pull request head changed while checks were running; refusing to merge."
+            exit 1
+          fi
+          gh pr merge "$PR_URL" --squash

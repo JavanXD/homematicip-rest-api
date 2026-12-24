@@ -1,17 +1,29 @@
-name: "Test on push"
+name: "CI and security checks"
 
 on:
   pull_request:
     types: [opened, reopened, synchronize]
+  push:
+    branches: [master, main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
+    name: Ruff lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install ruff
@@ -20,22 +32,27 @@ jobs:
         run: ruff check src/ tests/
 
   test:
+    name: Tests (Python matrix)
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements_dev.txt
+          pip install -r requirements.txt -r requirements_dev.txt pip-audit
           pip install -e .
+      - name: Audit dependencies
+        run: pip-audit -r requirements.txt -r requirements_dev.txt
       - name: Run tests and collect coverage
-        run: pytest --cov=./ tests
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        run: pytest --cov=./ tests --maxfail=2

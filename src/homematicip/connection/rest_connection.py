@@ -15,7 +15,7 @@ from homematicip.connection import (
     get_ssl_verify,
 )
 from homematicip.connection.connection_context import ConnectionContext
-from homematicip.connection.throttling import record_throttled
+from homematicip.connection.throttling import get_throttle_coordinator
 from homematicip.exceptions.connection_exceptions import HmipThrottlingError
 
 LOGGER = logging.getLogger(__name__)
@@ -52,7 +52,6 @@ class RestResult:
         self.status_text = httpx2.codes.get_reason_phrase(self.status)
         if self.status_text == "":
             self.status_text = "No status code"
-
         self.success = 200 <= self.status < 300
 
     @property
@@ -69,55 +68,48 @@ class RestResult:
 @dataclass
 class RestConnection:
     _context: ConnectionContext | None = None
-    # holds AUTHTOKEN and CLIENTAUTH, keep them out of repr()
     _headers: dict[str, str] = field(default=None, repr=False)
     _verify = None
     _log_status_exceptions = True
     _httpx_client_session: httpx2.AsyncClient | None = None
 
-    def __init__(self, context: ConnectionContext, httpx_client_session: httpx2.AsyncClient | None = None,
-                 log_status_exceptions: bool = True):
-        """Initialize the RestConnection object.
-
-        @param context: The connection context
-        @param httpx_client_session: The httpx2 client session if you want to use a custom one
-        @param log_status_exceptions: If status exceptions should be logged
-        """
+    def __init__(
+        self,
+        context: ConnectionContext,
+        httpx_client_session: httpx2.AsyncClient | None = None,
+        log_status_exceptions: bool = True,
+    ):
+        """Initialize the RestConnection object."""
         LOGGER.debug("Initialize new RestConnection")
         self.update_connection_context(context)
         self._log_status_exceptions = log_status_exceptions
         self._httpx_client_session = httpx_client_session
 
     def update_connection_context(self, context: ConnectionContext) -> None:
-        self._context: ConnectionContext = context
-        self._headers: dict = self._get_header(context)
-        self._verify: SSLContext | bool = self._get_verify(context.enforce_ssl, context.ssl_ctx)
+        self._context = context
+        self._headers = self._get_header(context)
+        self._verify = self._get_verify(context.enforce_ssl, context.ssl_ctx)
 
     @staticmethod
     def _get_header(context: ConnectionContext) -> dict[str, str]:
-        """Create a json header"""
         return {
             "content-type": "application/json",
-            # "accept": "application/json",
             "VERSION": "12",
             ATTR_AUTH_TOKEN: context.auth_token,
             ATTR_CLIENT_AUTH: context.client_auth_token,
-            ATTR_ACCESSPOINT_ID: context.accesspoint_id
+            ATTR_ACCESSPOINT_ID: context.accesspoint_id,
         }
 
     def get_header(self) -> dict[str, str]:
-        """If headers must be manipulated use this method to get the current headers."""
         return self._headers
 
     @staticmethod
     def _redact_response_body(text: str) -> str:
-        """error bodies end up in bug reports, so redact them like requests"""
         if not text:
             return "<empty>"
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError:
-            # not JSON (a proxy error page, for example), so nothing to redact by key
             return RestConnection._truncate(text)
         return RestConnection._truncate(
             json.dumps(RestConnection._redact_sensitive_data(parsed))
@@ -140,48 +132,41 @@ class RestConnection:
                 )
                 for key, item in value.items()
             }
-
         if isinstance(value, list):
             return [RestConnection._redact_sensitive_data(item) for item in value]
-
         return value
 
-    async def async_post(self, url: str, data: dict | None = None, custom_header: dict | None = None) -> RestResult:
-        """Send an async post request to cloud with json data. Returns a json result.
-        @param url: The path of the url to send the request to
-        @param data: The data to send as json
-        @param custom_header: A custom header to send. Replaces the default header
-        @return: The result as a RestResult object
-        @raises HmipThrottlingError: If the cloud returns a 429 status code (throttling active)
-        """
+    async def async_post(
+        self,
+        url: str,
+        data: dict | None = None,
+        custom_header: dict | None = None,
+    ) -> RestResult:
+        """Send a POST request and return a RestResult."""
         full_url = self._build_url(self._context.rest_url, url)
         try:
             data_logging = self._redact_sensitive_data(data or {})
-
-            header = self._headers
-            if custom_header is not None:
-                header = custom_header
-
+            header = self._headers if custom_header is None else custom_header
             LOGGER.debug("Sending post request to url %s. Data is: %s", full_url, data_logging)
-            r = await self._execute_request_async(full_url, data, header)
-            LOGGER.debug("Got response %s.", r.status_code)
+            response = await self._execute_request_async(full_url, data, header)
+            LOGGER.debug("Got response %s.", response.status_code)
 
-            if r.status_code == THROTTLE_STATUS_CODE:
-                # nobody has captured what the cloud sends with a 429 yet, so keep the whole answer
+            if response.status_code == THROTTLE_STATUS_CODE:
                 LOGGER.error(
-                    "Got error 429 (Throttling active). Response headers: %s. Response body: %s",
-                    dict(r.headers),
-                    self._redact_response_body(r.text),
+                    "Got error 429 (Throttling active). Retry-After: %s. Response body: %s",
+                    response.headers.get("Retry-After", "<absent>"),
+                    self._redact_response_body(response.text),
                 )
-                record_throttled()
+                coordinator = getattr(self, "_throttle_coordinator", None)
+                if coordinator is None:
+                    coordinator = get_throttle_coordinator(self._context.egress_id)
+                coordinator.record_throttled(response.headers.get("Retry-After"))
                 raise HmipThrottlingError
 
-            r.raise_for_status()
-
-            result = RestResult(status=r.status_code)
+            response.raise_for_status()
+            result = RestResult(status=response.status_code)
             with contextlib.suppress(json.JSONDecodeError):
-                result.json = r.json()
-
+                result.json = response.json()
             return result
         except httpx2.RequestError as exc:
             LOGGER.error("An error occurred while requesting %r.", exc.request.url)
@@ -195,26 +180,22 @@ class RestConnection:
                     data_logging if data_logging is not None else "<no-data>",
                     self._redact_response_body(exc.response.text),
                 )
-            return RestResult(status=exc.response.status_code, exception=exc, text=exc.response.text)
+            return RestResult(
+                status=exc.response.status_code,
+                exception=exc,
+                text=exc.response.text,
+            )
 
-    async def _execute_request_async(self, url: str, data: dict | None = None, header: dict | None = None):
-        """Execute a request async. Uses the httpx2 client session if available.
-        @param url: The path of the url to send the request to
-        @param data: The data to send as json
-        @param custom_header: A custom header to send. Replaces the default header
-        @return: The result as a RestResult object
-        """
+    async def _execute_request_async(
+        self, url: str, data: dict | None = None, header: dict | None = None
+    ):
         if self._httpx_client_session is None:
             async with httpx2.AsyncClient(verify=self._verify) as client:
-                result = await client.post(url, json=data, headers=header)
-        else:
-            result = await self._httpx_client_session.post(url, json=data, headers=header)
-
-        return result
+                return await client.post(url, json=data, headers=header)
+        return await self._httpx_client_session.post(url, json=data, headers=header)
 
     @staticmethod
     def _build_url(base_url: str, path: str) -> str:
-        """Build full qualified url."""
         return f"{base_url}/hmip/{path}"
 
     @staticmethod

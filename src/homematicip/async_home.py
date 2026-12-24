@@ -97,6 +97,7 @@ class AsyncHome(HomeMaticIPObject):
         auth_token: str | None = None,
         lookup: bool = True,
         use_rate_limiting: bool = True,
+        egress_id: str | None = None,
     ):
         """Initializes the home with the given access point id and auth token
 
@@ -106,6 +107,7 @@ class AsyncHome(HomeMaticIPObject):
             Pass a pre-built context via :meth:`init_with_context` if you need
             to skip the lookup.
         :param use_rate_limiting: if set to true, the connection will be rate limited
+        :param egress_id: stable identifier shared by clients using the same public egress route
         """
         if not lookup:
             warnings.warn(
@@ -115,8 +117,11 @@ class AsyncHome(HomeMaticIPObject):
                 DeprecationWarning,
                 stacklevel=2,
             )
-        self._connection_context = await ConnectionContextBuilder.build_context_async(accesspoint_id=access_point_id,
-                                                                                      auth_token=auth_token)
+        self._connection_context = await ConnectionContextBuilder.build_context_async(
+            accesspoint_id=access_point_id,
+            auth_token=auth_token,
+            egress_id=egress_id,
+        )
         self._connection = ConnectionFactory.create_connection(self._connection_context, use_rate_limiting)
 
     def init_with_context(
@@ -388,8 +393,12 @@ class AsyncHome(HomeMaticIPObject):
         """
         delay = initial_delay
         while True:
-            # a 429 seen by any other connection in this process blocks this one too
-            if remaining := throttle_cooldown_remaining():
+            # a 429 seen by another client on this egress blocks this one too
+            if remaining := throttle_cooldown_remaining(
+                self._connection_context.egress_id
+                if self._connection_context is not None
+                else None
+            ):
                 logger.warning(
                     "The cloud throttled this IP, waiting %.0f seconds before get_current_state",
                     remaining,
@@ -402,10 +411,23 @@ class AsyncHome(HomeMaticIPObject):
             except asyncio.CancelledError:
                 raise
             except HmipThrottlingError as err:
-                # the cloud blocks this IP for a while and every early retry extends the block
+                remaining = throttle_cooldown_remaining(
+                    self._connection_context.egress_id
+                    if self._connection_context is not None
+                    else None
+                )
+                if remaining:
+                    logger.warning(
+                        "get_current_state throttled by the cloud, waiting %.0f seconds: %s",
+                        remaining,
+                        err,
+                    )
+                    # The next loop iteration waits on the shared cooldown. Do not
+                    # add a second exponential-backoff sleep after a recorded 429.
+                    continue
                 delay = max_delay
                 logger.warning(
-                    "get_current_state throttled by the cloud, retrying in %s seconds: %s",
+                    "get_current_state throttled without shared cooldown state, retrying in %s seconds: %s",
                     delay,
                     err,
                 )

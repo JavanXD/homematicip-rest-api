@@ -2,6 +2,7 @@ import asyncio
 import os
 import ssl
 import sys
+import time
 from datetime import datetime
 from threading import Thread
 from zoneinfo import ZoneInfo
@@ -19,7 +20,7 @@ from homematicip_demo.fake_cloud_server import AsyncFakeCloudServer
 from homematicip_demo.helper import *
 
 from homematicip.async_home import AsyncHome
-from homematicip.connection.throttling import clear_throttled
+from homematicip.connection.throttling import clear_throttled, get_throttle_coordinator
 from homematicip.home import Home
 
 
@@ -185,7 +186,15 @@ def berlin_time(*args):
 
 @pytest.fixture(autouse=True)
 def _forget_throttle():
-    """The last 429 is process state, so no test inherits one from another."""
-    clear_throttled()
+    """Tests start with a clean process-wide cloud request budget."""
+    coordinator = get_throttle_coordinator()
+
+    def reset():
+        with coordinator._lock:
+            coordinator._tokens = coordinator.capacity
+            coordinator._updated_at = time.monotonic()
+        clear_throttled()
+
+    reset()
     yield
-    clear_throttled()
+    reset()

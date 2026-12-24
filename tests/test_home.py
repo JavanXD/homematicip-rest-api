@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import timedelta
@@ -39,6 +40,25 @@ def test_init():
         home.init('access_point_id', 'auth_token')
         assert home._connection_context is context
         assert home._connection is not None
+
+
+def test_init_passes_egress_id():
+    context = ConnectionContext(auth_token="auth_token", accesspoint_id="access_point_id")
+    home = Home()
+    loop = home._get_or_create_loop()
+    try:
+        with patch(
+            "homematicip.connection.connection_context.ConnectionContextBuilder.build_context_async",
+            new=AsyncMock(return_value=context),
+        ) as build_context:
+            home.init("access_point_id", "auth_token", egress_id="warp-main")
+
+        build_context.assert_awaited_once()
+        assert build_context.await_args.kwargs["egress_id"] == "warp-main"
+        assert home._connection_context is context
+    finally:
+        loop.close()
+        asyncio.set_event_loop(None)
 
 
 def test_init_warns_when_lookup_false():
@@ -348,6 +368,58 @@ async def test_get_current_state_async_with_retry_waits_out_a_throttle_seen_else
     assert len(sleeps) == 1
     assert 890 < sleeps[0] <= 900
     assert "The cloud throttled this IP, waiting" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_get_current_state_async_with_retry_does_not_double_wait_after_429(fake_home: Home):
+    """A recorded 429 cooldown replaces, rather than stacks with, retry backoff."""
+    fake_home._connection_context.egress_id = "single-wait-route"
+    calls = 0
+    sleeps = []
+
+    async def throttled_then_ok(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            record_throttled(egress_id="single-wait-route")
+            raise HmipThrottlingError
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        clear_throttled("single-wait-route")
+
+    with patch.object(fake_home, "get_current_state_async", new=throttled_then_ok), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry(initial_delay=2, max_delay=1500)
+
+    assert calls == 2
+    assert len(sleeps) == 1
+    assert 890 < sleeps[0] <= 900
+
+
+@pytest.mark.asyncio
+async def test_get_current_state_async_with_retry_only_waits_for_matching_egress(fake_home: Home):
+    """A throttle on another egress must not delay this home's state refresh."""
+    fake_home._connection_context.egress_id = "retry-route"
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        clear_throttled("retry-route")
+        clear_throttled("other-route")
+
+    record_throttled(egress_id="other-route")
+    with patch.object(fake_home, "get_current_state_async", new=AsyncMock(return_value=None)), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry()
+    assert sleeps == []
+
+    record_throttled(egress_id="retry-route")
+    with patch.object(fake_home, "get_current_state_async", new=AsyncMock(return_value=None)), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry()
+    assert len(sleeps) == 1
+    assert 890 < sleeps[0] <= 900
 
 
 @pytest.mark.asyncio

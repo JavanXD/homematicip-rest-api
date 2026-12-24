@@ -16,7 +16,7 @@ from homematicip.connection import (
     get_ssl_verify,
 )
 from homematicip.connection.connection_context import ConnectionContext
-from homematicip.connection.throttling import record_throttled
+from homematicip.connection.throttling import get_throttle_coordinator
 
 LOGGER = logging.getLogger(__name__)
 
@@ -137,10 +137,14 @@ class WebsocketHandler:
 
     async def _connect(self, context: ConnectionContext):
         backoff = self.INITIAL_BACKOFF
+        coordinator = get_throttle_coordinator(context.egress_id)
         while not self._stop_event.is_set():
             connected_at = None
             throttled = False
             try:
+                # A websocket handshake consumes the same egress request budget.
+                await coordinator.wait_for_cooldown()
+                await coordinator.wait_for_request()
                 if self._reconnect_attempt_count >= self.RELOOKUP_AFTER_ATTEMPTS:
                     await self._relookup_context(context)
                 LOGGER.info("Connect to %s", context.websocket_url)
@@ -178,6 +182,10 @@ class WebsocketHandler:
             except aiohttp.WSServerHandshakeError as e:
                 reason = f"Websocket handshake failed: {e}"
                 throttled = e.status == THROTTLE_STATUS_CODE
+                if throttled:
+                    coordinator.record_throttled(
+                        e.headers.get("Retry-After") if e.headers else None
+                    )
             except Exception as e:
                 reason = f"Websocket lost connection: {e}"
             finally:
@@ -193,11 +201,11 @@ class WebsocketHandler:
                     backoff = self.INITIAL_BACKOFF
                     self._reconnect_attempt_count = 0
             if throttled:
-                # the cloud blocks this IP for a while and every early retry extends the block
-                record_throttled()
+                # The shared cooldown is already recorded from the handshake response.
                 backoff = self.MAX_BACKOFF
             await self._handle_reconnect(f"{reason}. Retry in {backoff}s.")
-            await asyncio.sleep(backoff)
+            delay = min(backoff, coordinator.cooldown_remaining()) if throttled else backoff
+            await asyncio.sleep(delay)
             backoff = min(backoff * 2, self.MAX_BACKOFF)
 
     async def _relookup_context(self, context: ConnectionContext) -> None:

@@ -8,7 +8,10 @@ import aiohttp
 import pytest
 from homematicip_demo.helper import get_full_path
 
-from homematicip.connection.throttling import throttle_cooldown_remaining
+from homematicip.connection.throttling import (
+    clear_throttled,
+    throttle_cooldown_remaining,
+)
 from homematicip.connection.websocket_handler import WebsocketHandler
 
 
@@ -478,15 +481,17 @@ async def test_connect_waits_max_backoff_after_throttled_handshake(monkeypatch):
 
     async def fake_sleep(delay):
         sleeps.append(delay)
+        clear_throttled()
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
 
     context = MagicMock()
     context.websocket_url = "wss://example.invalid/ws"
+    context.egress_id = None  # exercise the backwards-compatible default coordinator
 
     await client._connect(context)
 
-    assert sleeps == [900]
+    assert sleeps == pytest.approx([900], abs=0.01)
     assert throttle_cooldown_remaining() > 0
     assert "Websocket handshake failed" in client.last_disconnect_reason()
     assert "Retry in 900s" in client.last_disconnect_reason()

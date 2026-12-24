@@ -105,6 +105,7 @@ async def test_lookup_urls_async_raises_connection_error_on_transport_error(mock
 @pytest.mark.asyncio
 async def test_lookup_urls_async_raises_connection_error_on_status_error(mocker):
     response = mocker.Mock(spec=httpx2.Response)
+    response.status_code = 502
     response.raise_for_status.side_effect = httpx2.HTTPStatusError(
         "502", request=mocker.Mock(), response=mocker.Mock(status_code=502)
     )
@@ -117,6 +118,7 @@ async def test_lookup_urls_async_raises_connection_error_on_status_error(mocker)
 @pytest.mark.asyncio
 async def test_lookup_urls_async_raises_connection_error_on_unexpected_answer(mocker):
     response = mocker.Mock(spec=httpx2.Response)
+    response.status_code = 200
     response.raise_for_status.return_value = None
     response.json.return_value = {"urlREST": "https://rest.invalid"}
     mocker.patch("homematicip.connection.connection_url_resolver.httpx2.AsyncClient.post", return_value=response)
