@@ -189,3 +189,38 @@ async def test_websocket_handshake_429_records_retry_after_for_egress(mocker):
 
     assert 41.0 <= coordinator.cooldown_remaining() <= 42.0
     coordinator.clear_throttled()
+
+
+@pytest.mark.asyncio
+async def test_rest_429_log_does_not_expose_unrelated_response_headers(mocker, caplog):
+    import logging
+
+    from homematicip.connection.connection_context import ConnectionContext
+    from homematicip.connection.rest_connection import RestConnection
+    from homematicip.connection.throttling import clear_throttled
+    from homematicip.exceptions.connection_exceptions import HmipThrottlingError
+
+    egress_id = "test-rest-429-log"
+    context = ConnectionContext(
+        rest_url="https://example.invalid",
+        egress_id=egress_id,
+    )
+    connection = RestConnection(context)
+    response = mocker.Mock()
+    response.status_code = 429
+    response.headers = {
+        "Retry-After": "30",
+        "Set-Cookie": "session=do-not-log",
+        "X-Internal-Token": "sensitive-value",
+    }
+    response.text = "{}"
+    connection._execute_request_async = mocker.AsyncMock(return_value=response)
+
+    with caplog.at_level(logging.ERROR):
+        with pytest.raises(HmipThrottlingError):
+            await connection.async_post("home/getCurrentState")
+
+    assert "Retry-After: 30" in caplog.text
+    assert "do-not-log" not in caplog.text
+    assert "sensitive-value" not in caplog.text
+    clear_throttled(egress_id)
