@@ -11,7 +11,10 @@ from homematicip.connection.rest_connection import (
     RestConnection,
     RestResult,
 )
-from homematicip.connection.throttling import (\n    clear_throttled,\n    throttle_cooldown_remaining,\n)
+from homematicip.connection.throttling import (
+    clear_throttled,
+    throttle_cooldown_remaining,
+)
 from homematicip.exceptions.connection_exceptions import HmipThrottlingError
 
 
