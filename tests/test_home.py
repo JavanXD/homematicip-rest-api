@@ -351,6 +351,31 @@ async def test_get_current_state_async_with_retry_waits_out_a_throttle_seen_else
 
 
 @pytest.mark.asyncio
+async def test_get_current_state_async_with_retry_only_waits_for_matching_egress(fake_home: Home):
+    """A throttle on another egress must not delay this home's state refresh."""
+    fake_home._connection_context.egress_id = "retry-route"
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        clear_throttled("retry-route")
+        clear_throttled("other-route")
+
+    record_throttled(egress_id="other-route")
+    with patch.object(fake_home, "get_current_state_async", new=AsyncMock(return_value=None)), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry()
+    assert sleeps == []
+
+    record_throttled(egress_id="retry-route")
+    with patch.object(fake_home, "get_current_state_async", new=AsyncMock(return_value=None)), \
+         patch("asyncio.sleep", new=fake_sleep):
+        await fake_home.get_current_state_async_with_retry()
+    assert len(sleeps) == 1
+    assert 890 < sleeps[0] <= 900
+
+
+@pytest.mark.asyncio
 async def test_wait_for_websocket_connection_returns_true_immediately_when_connected(fake_home: Home):
     """Returns True without sleeping when websocket is already connected."""
     with patch.object(fake_home, "websocket_is_connected", return_value=True), \
