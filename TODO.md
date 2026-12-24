@@ -20,7 +20,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Avoid stacking exponential backoff on top of an already-recorded 429 cooldown; the retry loop now waits on the shared deadline once.
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
 - [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
-- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, and safe 429 logging. Tests are authored but not yet executed.
+- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, safe 429 logging, and forwarding `egress_id` through `Home.init()`.
 - [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, pip-audit dependency vulnerability scanning, and the complete pytest suite.
 - [x] Avoid duplicate CI runs on feature-branch pushes and pull-request events; PRs run once through `pull_request`, while direct pushes to the default branch remain covered.
 - [x] Add scheduled CodeQL analysis for Python with least-privilege workflow permissions.
@@ -32,7 +32,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - GitHub Actions CI now runs on Python 3.12 and 3.13. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
 - CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200).
 - Review of the WebSocket 429 regression test also found its `MagicMock` context supplied a mock-valued `egress_id`; it now explicitly exercises the backwards-compatible default coordinator.
-- Both test-fixture corrections are committed; a fresh CI run is pending.
+- The lookup and WebSocket fixture corrections are committed. The public initialization API and README documentation for `egress_id` are also committed; current CI is validating them.
 - CI uses `--maxfail=2` so failures are surfaced quickly.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
@@ -45,7 +45,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [ ] Confirm the complete suite passes on Python 3.12 and 3.13.
 - [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
-- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `Home.init()` / `AsyncHome.init_async()`. Do not use a raw secret or transient IP as the identifier.
+- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `Home.init()` / `AsyncHome.init_async()`. The library API is ready; integration changes require the Home Assistant integration repository. Do not use a raw secret or transient IP as the identifier.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
