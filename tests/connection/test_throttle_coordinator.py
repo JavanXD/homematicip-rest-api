@@ -25,9 +25,8 @@ def test_default_rest_connections_share_the_same_process_budget():
 
 def test_refill_preserves_fractional_elapsed_time():
     clock = [100.0]
-    coordinator = ThrottleCoordinator(tokens=1, fill_rate=10)
-
     with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator = ThrottleCoordinator(tokens=1, fill_rate=10)
         assert coordinator._try_acquire() is None
         assert coordinator._try_acquire() == 10.0
 
