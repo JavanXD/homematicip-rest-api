@@ -34,10 +34,16 @@ def test_clients_on_same_egress_share_but_different_egresses_are_isolated():
         ConnectionContext(rest_url="https://two.invalid", egress_id="warp-a")
     )
     third = RateLimitedRestConnection(
-        ConnectionContext(rest_url="https://three.invalid", egress_id="direct")
+        ConnectionContext(rest_url="https://three.invalid", egress_id="direct-isolated-test")
     )
+    first._throttle_coordinator.clear_throttled()
     assert first._throttle_coordinator is second._throttle_coordinator
     assert first._throttle_coordinator is not third._throttle_coordinator
+
+    first._throttle_coordinator.record_throttled("42")
+    assert 41.0 <= second._throttle_coordinator.cooldown_remaining() <= 42.0
+    assert third._throttle_coordinator.cooldown_remaining() == 0.0
+    first._throttle_coordinator.clear_throttled()
 
 
 def test_refill_preserves_fractional_elapsed_time():
