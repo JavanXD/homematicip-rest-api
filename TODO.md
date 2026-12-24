@@ -22,7 +22,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 
 ## Validation status
 
-- GitHub Actions: no workflow runs were returned for the latest branch commit (`19bc765e09f8567d59a02e2b3b7c685eb940daa3`).
+- GitHub Actions: no workflow runs were observed for this PR branch during this implementation session.
 - Local execution: not performed in this environment. No passing test or lint result is claimed.
 - No tests are marked as passing until CI or a local test run confirms them.
 
