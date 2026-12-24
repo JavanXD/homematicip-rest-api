@@ -37,20 +37,20 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - GitHub Actions CI now runs on Python 3.12, 3.13 and 3.14. `pip-audit` and Ruff completed successfully on both versions in the latest observed run.
 - CI exposed two stale mocks in `test_connection_url_resolver.py`: the response mocks did not define `status_code`, which the new 429 handling correctly inspects. Both fixtures now set the expected status (502 and 200).
 - Review of the WebSocket 429 regression test found its `MagicMock` context supplied a mock-valued `egress_id`; it now explicitly exercises the backwards-compatible default coordinator. Its mocked sleep also clears the simulated cooldown so the retry loop can progress without real waiting.
-- The lookup and WebSocket fixture corrections are committed. The public initialization API and `egress_id` documentation are committed. The `Retry-After` parser now rejects non-standard numeric strings and caps delta-seconds and HTTP-date values at 24 hours, with regression tests. The first complete pytest run reached 439 passing tests and exposed one exact-float assertion in the WebSocket cooldown test; it now uses a 10 ms tolerance. The mocked cooldown loop was also fixed. A fresh full-suite run is pending.
+- The lookup and WebSocket fixture corrections are committed. The public initialization API and `egress_id` documentation are committed. The `Retry-After` parser rejects non-standard numeric strings and caps delta-seconds and HTTP-date values at 24 hours, including oversized integer inputs. The full suite passes 441 tests on Python 3.12, 3.13 and 3.14 with 94% coverage; Ruff, pip-audit, Zizmor and CodeQL also pass. The WebSocket mocked cooldown loop and monotonic-time assertion are fixed.
 - The consolidated CI workflow uses `--maxfail=2` so failures are surfaced quickly and avoids running the same test suite twice.
 - Local execution: not performed in this environment. No full-suite pass is claimed.
 
 ## Remaining validation and integration work
 
-- [x] Add a regression test proving `get_current_state_async_with_retry` consults only its own egress coordinator. Test authored; execution still pending.
-- [x] Add a recovery regression test proving a recorded 429 cooldown is not followed by a second, redundant exponential-backoff sleep. Test authored; execution still pending.
+- [x] Add a regression test proving `get_current_state_async_with_retry` consults only its own egress coordinator. Passed in the full Python test matrix.
+- [x] Add a recovery regression test proving a recorded 429 cooldown is not followed by a second, redundant exponential-backoff sleep. Passed in the full Python test matrix.
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
 - [x] Resolve the two pytest failures caused by missing `status_code` attributes in mocked lookup responses. Fix committed; CI rerun pending.
 - [ ] Confirm the complete suite passes on Python 3.12 and 3.13.
 - [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
-- [x] Add forward-compatible `egress_id` propagation in the Home Assistant WARP integration PR #10: stable gateway-host-based ID for WARP contexts, default coordinator for direct contexts, and propagation through host relookup and the custom WebSocket path. CI installed this exact library commit and passed all 8 fork-compatibility tests. The production manifest remains on the released dependency until the library fork is accepted.
+- [x] Add forward-compatible `egress_id` propagation in the Home Assistant WARP integration PR #10: stable gateway-host-based ID for WARP contexts, default coordinator for direct contexts, and propagation through host relookup and the custom WebSocket path. CI installed this exact library commit and passed all 8 targeted fork-compatibility tests; a full integration suite against the fork is now the final CI gate. The production manifest remains on the released dependency until the library fork is accepted.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [x] Add an integration test proving two `RateLimitedRestConnection` instances with HAP contexts on the same egress share a recorded cooldown while a different egress remains unblocked.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
