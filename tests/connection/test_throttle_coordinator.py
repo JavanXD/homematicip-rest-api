@@ -94,6 +94,30 @@ def test_invalid_retry_after_uses_fallback_cooldown():
         assert coordinator.cooldown_remaining() == 45.0
 
 
+@pytest.mark.parametrize("retry_after", ["1.5", "-1", "inf", "nan"])
+def test_non_standard_retry_after_uses_fallback_cooldown(retry_after):
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(cooldown=45)
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled(retry_after)
+        assert coordinator.cooldown_remaining() == 45.0
+
+
+def test_extreme_retry_after_is_capped_to_one_day():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(cooldown=45)
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled("999999999999999999999999999999999999999999")
+        assert coordinator.cooldown_remaining() == 86400.0
+
+
+def test_far_future_retry_after_date_is_capped_to_one_day():
+    coordinator = ThrottleCoordinator(cooldown=45)
+    retry_at = datetime.now(UTC) + timedelta(days=365)
+    coordinator.record_throttled(format_datetime(retry_at, usegmt=True))
+    assert 86399.0 <= coordinator.cooldown_remaining() <= 86400.0
+
+
 @pytest.mark.asyncio
 async def test_wait_for_cooldown_blocks_until_deadline():
     coordinator = ThrottleCoordinator(tokens=1, fill_rate=10, cooldown=0.02)
