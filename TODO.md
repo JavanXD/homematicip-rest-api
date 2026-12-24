@@ -54,7 +54,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [x] Add an integration test proving two `RateLimitedRestConnection` instances with HAP contexts on the same egress share a recorded cooldown while a different egress remains unblocked.
 - [x] Validate cancellation while async callers wait for tokens or cooldown, and verify WebSocket shutdown cancels a reconnect task blocked on cooldown. All three new regression tests pass in the 444-test matrix on Python 3.12, 3.13 and 3.14.
-- [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate. Current upstream `master` is 2 commits ahead of the fork's `master`; this feature branch is 137 commits ahead of the fork base, so no history rewrite or upstream PR has been attempted without reviewing the full commit range.
+- [ ] Complete the upstream rebase/synchronization and submit generic, independently useful changes upstream where appropriate. Reviewed the two upstream commits missing from fork `master`: the merge commit for #779 and its implementation commit. Ported the implementation (`supportedOptionalFeatures` on `FunctionalChannel`) plus its regression assertions and changelog entry onto this feature branch. Full history rebase remains deferred because the feature branch carries substantial fork-specific history; no history rewrite has been performed.
 - [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency. CI does not generate live Homematic Cloud traffic.
 
 ## Explicit limitations and safety constraints
@@ -63,6 +63,12 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - REST actions are never automatically replayed after a 429. Edge-triggered actions may not be idempotent.
 - The implementation does not assume Homematic provides `Retry-After`; it uses the header only when an actual response includes a valid value.
 - Do not send live-cloud requests solely to provoke a 429 during validation.
+
+### 2026-12-24: upstream compatibility review
+
+- Reviewed the two commits by which upstream `master` advanced beyond the fork base. The functional change reads `supportedOptionalFeatures` from every channel payload and exposes it as a dictionary.
+- Ported that change onto this feature branch, including a regression assertion for the HmIP-ESI-I water/gas optional-feature flags and a changelog entry. This avoids dropping the latest upstream functional change while keeping the egress/throttling patch intact.
+- CI for the new head is running. This is a targeted upstream synchronization, not a full rebase or upstream submission.
 
 ## Design notes
 
