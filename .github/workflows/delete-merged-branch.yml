@@ -4,11 +4,17 @@ on:
   pull_request:
     types: [closed]
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: delete-merged-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
   delete-branch:
+    name: Delete merged same-repository head branch
+    permissions:
+      contents: write # Required to delete the merged branch ref.
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
