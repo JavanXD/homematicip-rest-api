@@ -20,7 +20,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
 - [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, and safe 429 logging. Tests are authored but not yet executed.
-- [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, and the complete pytest suite.
+- [x] Add GitHub Actions CI for Python 3.12/3.13, Ruff, pip-audit dependency vulnerability scanning, and the complete pytest suite.
 - [x] Add scheduled CodeQL analysis for Python with least-privilege workflow permissions.
 - [x] Increase Dependabot checks from monthly to weekly and add a seven-day cooldown for version updates.
 
