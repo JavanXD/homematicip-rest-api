@@ -97,6 +97,7 @@ class AsyncHome(HomeMaticIPObject):
         auth_token: str | None = None,
         lookup: bool = True,
         use_rate_limiting: bool = True,
+        egress_id: str | None = None,
     ):
         """Initializes the home with the given access point id and auth token
 
@@ -106,6 +107,7 @@ class AsyncHome(HomeMaticIPObject):
             Pass a pre-built context via :meth:`init_with_context` if you need
             to skip the lookup.
         :param use_rate_limiting: if set to true, the connection will be rate limited
+        :param egress_id: stable identifier shared by clients using the same public egress route
         """
         if not lookup:
             warnings.warn(
@@ -115,8 +117,11 @@ class AsyncHome(HomeMaticIPObject):
                 DeprecationWarning,
                 stacklevel=2,
             )
-        self._connection_context = await ConnectionContextBuilder.build_context_async(accesspoint_id=access_point_id,
-                                                                                      auth_token=auth_token)
+        self._connection_context = await ConnectionContextBuilder.build_context_async(
+            accesspoint_id=access_point_id,
+            auth_token=auth_token,
+            egress_id=egress_id,
+        )
         self._connection = ConnectionFactory.create_connection(self._connection_context, use_rate_limiting)
 
     def init_with_context(
