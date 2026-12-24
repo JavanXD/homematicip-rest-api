@@ -389,7 +389,11 @@ class AsyncHome(HomeMaticIPObject):
         delay = initial_delay
         while True:
             # a 429 seen by any other connection in this process blocks this one too
-            if remaining := throttle_cooldown_remaining():
+            if remaining := throttle_cooldown_remaining(
+                self._connection_context.egress_id
+                if self._connection_context is not None
+                else None
+            ):
                 logger.warning(
                     "The cloud throttled this IP, waiting %.0f seconds before get_current_state",
                     remaining,
