@@ -388,7 +388,7 @@ class AsyncHome(HomeMaticIPObject):
         """
         delay = initial_delay
         while True:
-            # a 429 seen by any other connection in this process blocks this one too
+            # a 429 seen by another client on this egress blocks this one too
             if remaining := throttle_cooldown_remaining(
                 self._connection_context.egress_id
                 if self._connection_context is not None
