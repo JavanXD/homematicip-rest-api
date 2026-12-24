@@ -9,6 +9,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Keep the legacy default coordinator when callers do not provide an egress ID.
 - [x] Apply the shared budget to asynchronous and synchronous cloud host lookup requests.
 - [x] Apply the same egress coordinator to REST 429 responses.
+- [x] Scope post-429 state-refresh retry waits to the connection's own egress ID.
 - [x] Apply the same egress coordinator to WebSocket reconnect handshakes and count handshakes against the request budget.
 - [x] Honor a valid standard `Retry-After` delta-seconds or HTTP-date value. Fall back to the existing 900-second cooldown when the header is absent or invalid.
 - [x] Ensure a later 429 extends, but never shortens, an active cooldown.
@@ -29,6 +30,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
 - [ ] Verify the aiohttp WebSocket handshake 429 path with a mocked `WSServerHandshakeError`, including `Retry-After`.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
+- [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
 - [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
