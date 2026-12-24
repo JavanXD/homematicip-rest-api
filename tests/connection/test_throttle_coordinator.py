@@ -6,7 +6,9 @@ import pytest
 
 from homematicip.connection.connection_context import ConnectionContext
 from homematicip.connection.connection_url_resolver import ConnectionUrlResolver
-from homematicip.connection.rate_limited_rest_connection import (\n    RateLimitedRestConnection,\n)
+from homematicip.connection.rate_limited_rest_connection import (
+    RateLimitedRestConnection,
+)
 from homematicip.connection.throttling import (
     ThrottleCoordinator,
     clear_throttled,
