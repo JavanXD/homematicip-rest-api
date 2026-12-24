@@ -50,12 +50,12 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [ ] Confirm the complete suite passes on Python 3.12 and 3.13.
 - [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
-- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `Home.init()` / `AsyncHome.init_async()`. The library API is ready; integration changes require the Home Assistant integration repository. Do not use a raw secret or transient IP as the identifier.
+- [x] Add forward-compatible `egress_id` propagation in the Home Assistant WARP integration PR #10: stable gateway-host-based ID for WARP contexts, default coordinator for direct contexts, and propagation through host relookup and the custom WebSocket path. CI installed this exact library commit and passed all 8 fork-compatibility tests. The production manifest remains on the released dependency until the library fork is accepted.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [x] Add an integration test proving two `RateLimitedRestConnection` instances with HAP contexts on the same egress share a recorded cooldown while a different egress remains unblocked.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
 - [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
-- [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency.
+- [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency. CI does not generate live Homematic Cloud traffic.
 
 ## Explicit limitations and safety constraints
 
