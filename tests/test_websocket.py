@@ -8,7 +8,7 @@ import aiohttp
 import pytest
 from homematicip_demo.helper import get_full_path
 
-from homematicip.connection.throttling import throttle_cooldown_remaining
+from homematicip.connection.throttling import clear_throttled, throttle_cooldown_remaining
 from homematicip.connection.websocket_handler import WebsocketHandler
 
 
@@ -478,6 +478,7 @@ async def test_connect_waits_max_backoff_after_throttled_handshake(monkeypatch):
 
     async def fake_sleep(delay):
         sleeps.append(delay)
+        clear_throttled()
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
 
