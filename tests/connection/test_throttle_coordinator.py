@@ -18,9 +18,22 @@ def test_default_rest_connections_share_the_same_process_budget():
     context = ConnectionContext(rest_url="https://example.invalid")
     first = RateLimitedRestConnection(context)
     second = RateLimitedRestConnection(context)
-
     assert first._throttle_coordinator is second._throttle_coordinator
     assert first._throttle_coordinator is get_throttle_coordinator()
+
+
+def test_clients_on_same_egress_share_but_different_egresses_are_isolated():
+    first = RateLimitedRestConnection(
+        ConnectionContext(rest_url="https://one.invalid", egress_id="warp-a")
+    )
+    second = RateLimitedRestConnection(
+        ConnectionContext(rest_url="https://two.invalid", egress_id="warp-a")
+    )
+    third = RateLimitedRestConnection(
+        ConnectionContext(rest_url="https://three.invalid", egress_id="direct")
+    )
+    assert first._throttle_coordinator is second._throttle_coordinator
+    assert first._throttle_coordinator is not third._throttle_coordinator
 
 
 def test_refill_preserves_fractional_elapsed_time():
@@ -29,10 +42,8 @@ def test_refill_preserves_fractional_elapsed_time():
         coordinator = ThrottleCoordinator(tokens=1, fill_rate=10)
         assert coordinator._try_acquire() is None
         assert coordinator._try_acquire() == 10.0
-
         clock[0] += 4
         assert coordinator._try_acquire() == 6.0
-
         clock[0] += 6
         assert coordinator._try_acquire() is None
 
@@ -49,7 +60,6 @@ def test_full_bucket_does_not_bank_excess_refill_time():
 def test_new_429_extends_but_never_shortens_cooldown():
     clock = [100.0]
     coordinator = ThrottleCoordinator(tokens=1, fill_rate=10, cooldown=30)
-
     with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
         coordinator.record_throttled()
         clock[0] += 10
@@ -57,23 +67,39 @@ def test_new_429_extends_but_never_shortens_cooldown():
         assert coordinator.cooldown_remaining() == 30.0
 
 
+def test_retry_after_delta_seconds_overrides_fallback_cooldown():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(cooldown=900)
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled("35")
+        assert coordinator.cooldown_remaining() == 35.0
+
+
+def test_invalid_retry_after_uses_fallback_cooldown():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(cooldown=45)
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled("not-a-date")
+        assert coordinator.cooldown_remaining() == 45.0
+
+
 @pytest.mark.asyncio
 async def test_wait_for_cooldown_blocks_until_deadline():
     coordinator = ThrottleCoordinator(tokens=1, fill_rate=10, cooldown=0.02)
     coordinator.record_throttled()
-
     await coordinator.wait_for_cooldown()
-
     assert coordinator.cooldown_remaining() == 0.0
 
 
-def test_lookup_429_records_shared_cooldown(mocker):
-    clear_throttled()
+def test_lookup_429_records_retry_after_for_selected_egress(mocker):
+    egress_id = "test-lookup-429"
+    clear_throttled(egress_id)
     response = mocker.Mock()
     response.status_code = 429
+    response.headers = {"Retry-After": "42"}
 
     with pytest.raises(HmipThrottlingError):
-        ConnectionUrlResolver._urls_from_response(response)
+        ConnectionUrlResolver._urls_from_response(response, egress_id)
 
-    assert throttle_cooldown_remaining() > 0
-    clear_throttled()
+    assert 41.0 <= throttle_cooldown_remaining(egress_id) <= 42.0
+    clear_throttled(egress_id)
