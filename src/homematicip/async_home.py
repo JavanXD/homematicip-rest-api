@@ -406,10 +406,23 @@ class AsyncHome(HomeMaticIPObject):
             except asyncio.CancelledError:
                 raise
             except HmipThrottlingError as err:
-                # the cloud blocks this IP for a while and every early retry extends the block
+                remaining = throttle_cooldown_remaining(
+                    self._connection_context.egress_id
+                    if self._connection_context is not None
+                    else None
+                )
+                if remaining:
+                    logger.warning(
+                        "get_current_state throttled by the cloud, waiting %.0f seconds: %s",
+                        remaining,
+                        err,
+                    )
+                    # The next loop iteration waits on the shared cooldown. Do not
+                    # add a second exponential-backoff sleep after a recorded 429.
+                    continue
                 delay = max_delay
                 logger.warning(
-                    "get_current_state throttled by the cloud, retrying in %s seconds: %s",
+                    "get_current_state throttled without shared cooldown state, retrying in %s seconds: %s",
                     delay,
                     err,
                 )
