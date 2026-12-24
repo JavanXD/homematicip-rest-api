@@ -60,11 +60,18 @@ class ThrottleCoordinator:
             if cooldown_remaining > 0:
                 return cooldown_remaining
 
-            elapsed = max(0.0, now - self._updated_at)
-            refill = int(elapsed / self.fill_rate)
-            if refill:
-                self._tokens = min(self.capacity, self._tokens + refill)
-                self._updated_at += refill * self.fill_rate
+            if self._tokens == self.capacity:
+                # A full bucket cannot bank refill time for later requests.
+                self._updated_at = now
+            else:
+                elapsed = max(0.0, now - self._updated_at)
+                refill = int(elapsed / self.fill_rate)
+                if refill:
+                    self._tokens = min(self.capacity, self._tokens + refill)
+                    if self._tokens == self.capacity:
+                        self._updated_at = now
+                    else:
+                        self._updated_at += refill * self.fill_rate
 
             if self._tokens:
                 self._tokens -= 1
