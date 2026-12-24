@@ -483,6 +483,7 @@ async def test_connect_waits_max_backoff_after_throttled_handshake(monkeypatch):
 
     context = MagicMock()
     context.websocket_url = "wss://example.invalid/ws"
+    context.egress_id = None  # exercise the backwards-compatible default coordinator
 
     await client._connect(context)
 
