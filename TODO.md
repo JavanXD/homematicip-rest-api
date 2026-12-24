@@ -54,7 +54,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [x] Add an integration test proving two `RateLimitedRestConnection` instances with HAP contexts on the same egress share a recorded cooldown while a different egress remains unblocked.
 - [x] Validate cancellation while async callers wait for tokens or cooldown, and verify WebSocket shutdown cancels a reconnect task blocked on cooldown. All three new regression tests pass in the 444-test matrix on Python 3.12, 3.13 and 3.14.
-- [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
+- [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate. Current upstream `master` is 2 commits ahead of the fork's `master`; this feature branch is 136 commits ahead of the fork base, so no history rewrite or upstream PR has been attempted without reviewing the full commit range.
 - [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency. CI does not generate live Homematic Cloud traffic.
 
 ## Explicit limitations and safety constraints
