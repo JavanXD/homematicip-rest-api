@@ -64,8 +64,8 @@ jobs:
       - name: Build package
         run: python -m build
       - name: Publish package
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         # zizmor: ignore[use-trusted-publishing] -- PyPI Trusted Publishing is not configured; this token is restricted to the release-only job until OIDC is available.
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           user: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}
