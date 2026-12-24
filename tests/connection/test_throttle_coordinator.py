@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from unittest.mock import patch
 
@@ -6,7 +6,7 @@ import pytest
 
 from homematicip.connection.connection_context import ConnectionContext
 from homematicip.connection.connection_url_resolver import ConnectionUrlResolver
-from homematicip.connection.rate_limited_rest_connection import RateLimitedRestConnection
+from homematicip.connection.rate_limited_rest_connection import (\n    RateLimitedRestConnection,\n)
 from homematicip.connection.throttling import (
     ThrottleCoordinator,
     clear_throttled,
@@ -79,7 +79,7 @@ def test_retry_after_delta_seconds_overrides_fallback_cooldown():
 
 def test_retry_after_http_date_is_supported():
     coordinator = ThrottleCoordinator(cooldown=900)
-    retry_at = datetime.now(timezone.utc) + timedelta(seconds=30)
+    retry_at = datetime.now(UTC) + timedelta(seconds=30)
     coordinator.record_throttled(format_datetime(retry_at, usegmt=True))
     assert 20.0 <= coordinator.cooldown_remaining() <= 30.0
 
@@ -216,9 +216,8 @@ async def test_rest_429_log_does_not_expose_unrelated_response_headers(mocker, c
     response.text = "{}"
     connection._execute_request_async = mocker.AsyncMock(return_value=response)
 
-    with caplog.at_level(logging.ERROR):
-        with pytest.raises(HmipThrottlingError):
-            await connection.async_post("home/getCurrentState")
+    with caplog.at_level(logging.ERROR), pytest.raises(HmipThrottlingError):
+        await connection.async_post("home/getCurrentState")
 
     assert "Retry-After: 30" in caplog.text
     assert "do-not-log" not in caplog.text
