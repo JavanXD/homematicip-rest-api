@@ -6,6 +6,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 
 - [x] Replace independent default per-connection REST buckets with a shared request coordinator.
 - [x] Scope coordinators by an explicit, stable `egress_id`. Clients using the same egress ID share a budget and cooldown; different IDs are isolated.
+- [x] Expose optional `egress_id` through both `Home.init()` and `AsyncHome.init_async()` so integrations can select a route coordinator without constructing a context manually.
 - [x] Keep the legacy default coordinator when callers do not provide an egress ID.
 - [x] Apply the shared budget to asynchronous and synchronous cloud host lookup requests.
 - [x] Apply the same egress coordinator to REST 429 responses.
@@ -44,7 +45,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [ ] Confirm the complete suite passes on Python 3.12 and 3.13.
 - [ ] Verify repository branch protection requires the CI checks before enabling Dependabot auto-merge. Do not enable auto-merge until this is confirmed.
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
-- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
+- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `Home.init()` / `AsyncHome.init_async()`. Do not use a raw secret or transient IP as the identifier.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
 - [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
