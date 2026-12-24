@@ -7,11 +7,17 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   test:
+    name: Test release package
+    permissions:
+      contents: read # Required to check out the release source.
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 1
@@ -36,8 +42,11 @@ jobs:
         run: pytest --cov tests --asyncio-mode=legacy
 
   deploy:
+    name: Publish package to PyPI
     if: github.event_name == 'release'
     needs: test
+    permissions:
+      contents: read # Required to check out the release source.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,11 +70,11 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   build_docs:
-    # Publish docs after deployment
+    name: Build and publish documentation
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # Required to push the generated site to gh-pages.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
