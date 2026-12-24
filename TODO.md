@@ -18,6 +18,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Scope the post-429 state-refresh retry wait to the connection context's `egress_id`, so independent egress routes do not block one another.
 - [x] Avoid stacking exponential backoff on top of an already-recorded 429 cooldown; the retry loop now waits on the shared deadline once.
 - [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
+- [x] Update the pre-existing REST 429 test to assert the new restricted `Retry-After` log format instead of the removed full-header dump.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, and safe 429 logging. Tests are authored but not yet executed.
 
 ## Validation status
