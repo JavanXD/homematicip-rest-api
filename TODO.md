@@ -14,10 +14,12 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Ensure a later 429 extends, but never shortens, an active cooldown.
 - [x] Preserve fractional token refill time and use monotonic time for rate calculations.
 - [x] Keep custom REST limiter settings isolated for backwards compatibility.
+- [x] Scope the post-429 state-refresh retry wait to the connection context's `egress_id`, so independent egress routes do not block one another.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, and lookup 429 handling.
 
 ## Remaining validation and integration work
 
+- [ ] Add a regression test proving `get_current_state_async_with_retry` waits only for its own egress coordinator.
 - [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
 - [ ] Verify the aiohttp WebSocket handshake 429 path with a mocked `WSServerHandshakeError`, including `Retry-After`.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
