@@ -49,7 +49,7 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Add a mocked aiohttp `WSServerHandshakeError` test for the WebSocket handshake 429 path, including `Retry-After`. Test authored; execution still pending.
 - [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `Home.init()` / `AsyncHome.init_async()`. The library API is ready; integration changes require the Home Assistant integration repository. Do not use a raw secret or transient IP as the identifier.
 - [x] Add a state-refresh regression test proving a 429 on another egress does not delay this context, while a 429 on its own egress does.
-- [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
+- [x] Add an integration test proving two `RateLimitedRestConnection` instances with HAP contexts on the same egress share a recorded cooldown while a different egress remains unblocked.
 - [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
 - [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
 - [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency.
