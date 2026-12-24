@@ -108,7 +108,7 @@ async def test_conn_async_post_throttle(mocker, caplog):
     with pytest.raises(HmipThrottlingError):
         await conn.async_post("url", {"a": "b"}, {"c": "d"})
 
-    assert "'Retry-After': '900'" in caplog.text
+    assert "Retry-After: 900" in caplog.text
     assert "THROTTLED" in caplog.text
     assert "secret" not in caplog.text
     assert throttle_cooldown_remaining() > 0
