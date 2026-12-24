@@ -49,11 +49,16 @@ class Buckets:
 
     async def tokens(self) -> int:
         """Return the current token count after applying elapsed refill."""
-        if self._tokens < self.capacity:
-            now = time.monotonic()
+        now = time.monotonic()
+        if self._tokens == self.capacity:
+            self.timestamp = now
+        else:
             delta = int((now - self.timestamp) / self.fill_rate)
             if delta > 0:
                 self._tokens = min(self.capacity, self._tokens + delta)
-                # Keep fractional elapsed time for the next refill calculation.
-                self.timestamp += delta * self.fill_rate
+                if self._tokens == self.capacity:
+                    self.timestamp = now
+                else:
+                    # Keep fractional elapsed time for the next refill calculation.
+                    self.timestamp += delta * self.fill_rate
         return self._tokens
