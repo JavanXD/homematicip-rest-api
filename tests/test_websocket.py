@@ -8,7 +8,10 @@ import aiohttp
 import pytest
 from homematicip_demo.helper import get_full_path
 
-from homematicip.connection.throttling import clear_throttled, throttle_cooldown_remaining
+from homematicip.connection.throttling import (
+    clear_throttled,
+    throttle_cooldown_remaining,
+)
 from homematicip.connection.websocket_handler import WebsocketHandler
 
 
