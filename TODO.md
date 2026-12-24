@@ -16,7 +16,8 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Preserve fractional token refill time and use monotonic time for rate calculations.
 - [x] Keep custom REST limiter settings isolated for backwards compatibility.
 - [x] Scope the post-429 state-refresh retry wait to the connection context's `egress_id`, so independent egress routes do not block one another.
-- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, and lookup 429 handling.
+- [x] Avoid logging arbitrary response headers on HTTP 429; log only the `Retry-After` value and cover this with a regression test.
+- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, lookup 429 handling, retry egress selection, WebSocket handshake 429 handling, and safe 429 logging. Tests are authored but not yet executed.
 
 ## Validation status
 
