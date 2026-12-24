@@ -139,7 +139,6 @@ async def test_state_refresh_retry_uses_its_connection_egress(mocker):
 
 @pytest.mark.asyncio
 async def test_websocket_handshake_429_records_retry_after_for_egress(mocker):
-    import asyncio
     from unittest.mock import AsyncMock
 
     import aiohttp
