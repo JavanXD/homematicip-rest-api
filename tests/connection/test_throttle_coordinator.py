@@ -1,0 +1,72 @@
+import asyncio
+from unittest.mock import patch
+
+import pytest
+
+from homematicip.connection.throttling import (
+    ThrottleCoordinator,
+    clear_throttled,
+    get_throttle_coordinator,
+    throttle_cooldown_remaining,
+)
+from homematicip.connection.connection_context import ConnectionContext
+from homematicip.connection.rate_limited_rest_connection import RateLimitedRestConnection
+from homematicip.connection.connection_url_resolver import ConnectionUrlResolver
+from homematicip.exceptions.connection_exceptions import HmipThrottlingError
+
+
+def test_default_rest_connections_share_the_same_process_budget():
+    context = ConnectionContext(rest_url="https://example.invalid")
+    first = RateLimitedRestConnection(context)
+    second = RateLimitedRestConnection(context)
+
+    assert first._throttle_coordinator is second._throttle_coordinator
+    assert first._throttle_coordinator is get_throttle_coordinator()
+
+
+def test_refill_preserves_fractional_elapsed_time():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(tokens=1, fill_rate=10)
+
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        assert coordinator._try_acquire() is None
+        assert coordinator._try_acquire() == 10.0
+
+        clock[0] += 4
+        assert coordinator._try_acquire() == 6.0
+
+        clock[0] += 6
+        assert coordinator._try_acquire() is None
+
+
+def test_new_429_extends_but_never_shortens_cooldown():
+    clock = [100.0]
+    coordinator = ThrottleCoordinator(tokens=1, fill_rate=10, cooldown=30)
+
+    with patch("homematicip.connection.throttling.time.monotonic", side_effect=lambda: clock[0]):
+        coordinator.record_throttled()
+        clock[0] += 10
+        coordinator.record_throttled()
+        assert coordinator.cooldown_remaining() == 30.0
+
+
+@pytest.mark.asyncio
+async def test_wait_for_cooldown_blocks_until_deadline():
+    coordinator = ThrottleCoordinator(tokens=1, fill_rate=10, cooldown=0.02)
+    coordinator.record_throttled()
+
+    await coordinator.wait_for_cooldown()
+
+    assert coordinator.cooldown_remaining() == 0.0
+
+
+def test_lookup_429_records_shared_cooldown(mocker):
+    clear_throttled()
+    response = mocker.Mock()
+    response.status_code = 429
+
+    with pytest.raises(HmipThrottlingError):
+        ConnectionUrlResolver._urls_from_response(response)
+
+    assert throttle_cooldown_remaining() > 0
+    clear_throttled()
