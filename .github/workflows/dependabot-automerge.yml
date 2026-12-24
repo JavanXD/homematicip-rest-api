@@ -60,6 +60,11 @@ jobs:
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           gh pr checks "$PR_URL" --watch
+          CHECK_COUNT="$(gh pr checks "$PR_URL" --json name --jq 'length')"
+          if [[ "$CHECK_COUNT" -lt 1 ]]; then
+            echo "No checks were reported; refusing to auto-merge."
+            exit 1
+          fi
           CURRENT_HEAD_SHA="$(gh pr view "$PR_URL" --json headRefOid --jq .headRefOid)"
           if [[ "$CURRENT_HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
             echo "Pull request head changed while checks were running; refusing to merge."
