@@ -17,6 +17,12 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [x] Scope the post-429 state-refresh retry wait to the connection context's `egress_id`, so independent egress routes do not block one another.
 - [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, and lookup 429 handling.
 
+## Validation status
+
+- GitHub Actions: no workflow runs were returned for the current PR head at the last check.
+- Local execution: unavailable because this environment could not resolve github.com to clone the repository.
+- No tests are marked as passing until CI or a local test run confirms them.
+
 ## Remaining validation and integration work
 
 - [ ] Add a regression test proving `get_current_state_async_with_retry` waits only for its own egress coordinator.
@@ -28,12 +34,12 @@ Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordin
 - [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
 - [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency.
 
-## Explicit limitations
+## Explicit limitations and safety constraints
 
-- [ ] Cross-process or cross-host coordination is not implemented. The registry is process-local. Multiple hosts sharing one NAT/WARP public IP still need a shared external coordinator (for example Redis or a local gateway service).
-- [ ] Do not automatically replay REST actions after a 429. Edge-triggered actions may not be idempotent.
-- [ ] Do not assume Homematic provides `Retry-After`; only use it when the response actually includes a valid value.
-- [ ] No live-cloud request should be sent solely to provoke a 429 during validation.
+- Cross-process or cross-host coordination is not implemented. The registry is process-local. Multiple hosts sharing one NAT/WARP public IP still need a shared external coordinator (for example Redis or a local gateway service).
+- REST actions are never automatically replayed after a 429. Edge-triggered actions may not be idempotent.
+- The implementation does not assume Homematic provides `Retry-After`; it uses the header only when an actual response includes a valid value.
+- Do not send live-cloud requests solely to provoke a 429 during validation.
 
 ## Design notes
 
