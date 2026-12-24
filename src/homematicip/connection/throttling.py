@@ -4,6 +4,8 @@ Coordinators are process-local. Supply the same stable egress_id to clients
 that share a public egress and different IDs to clients using different routes.
 """
 import asyncio
+import math
+import re
 import threading
 import time
 from datetime import UTC, datetime
@@ -12,22 +14,38 @@ from email.utils import parsedate_to_datetime
 from homematicip.connection import RATE_LIMITER_FILL_RATE, RATE_LIMITER_TOKENS
 
 THROTTLE_COOLDOWN = 900.0
+MAX_RETRY_AFTER_SECONDS = 86400.0
 
 
 def _retry_after_seconds(value: str | int | float | None) -> float | None:
-    """Parse the standard Retry-After delta-seconds or HTTP-date value."""
+    """Parse and bound the standard Retry-After delta-seconds or HTTP-date value.
+
+    A one-day ceiling prevents malformed or extreme upstream values from
+    suspending this process's request budget indefinitely.
+    """
     if value is None:
         return None
-    try:
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
         seconds = float(value)
-        return max(0.0, seconds) if seconds >= 0 else None
-    except (TypeError, ValueError):
-        pass
+        if math.isfinite(seconds) and seconds >= 0:
+            return min(seconds, MAX_RETRY_AFTER_SECONDS)
+        return None
+
+    text = str(value).strip()
+    if re.fullmatch(r"[0-9]+", text):
+        try:
+            seconds = int(text)
+        except ValueError:
+            return None
+        return float(min(seconds, int(MAX_RETRY_AFTER_SECONDS)))
+
     try:
-        retry_at = parsedate_to_datetime(str(value))
+        retry_at = parsedate_to_datetime(text)
         if retry_at.tzinfo is None:
             retry_at = retry_at.replace(tzinfo=UTC)
-        return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+        seconds = max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+        return min(seconds, MAX_RETRY_AFTER_SECONDS)
     except (TypeError, ValueError, OverflowError):
         return None
 
