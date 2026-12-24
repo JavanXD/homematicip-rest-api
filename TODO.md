@@ -1,0 +1,40 @@
+# Homematic IP Cloud throttling hardening
+
+Implementation checklist for the fork branch `feat/shared-cloud-throttle-coordinator`.
+
+## Implemented in this branch
+
+- [x] Replace independent default per-connection REST buckets with a shared request coordinator.
+- [x] Scope coordinators by an explicit, stable `egress_id`. Clients using the same egress ID share a budget and cooldown; different IDs are isolated.
+- [x] Keep the legacy default coordinator when callers do not provide an egress ID.
+- [x] Apply the shared budget to asynchronous and synchronous cloud host lookup requests.
+- [x] Apply the same egress coordinator to REST 429 responses.
+- [x] Apply the same egress coordinator to WebSocket reconnect handshakes and count handshakes against the request budget.
+- [x] Honor a valid standard `Retry-After` delta-seconds or HTTP-date value. Fall back to the existing 900-second cooldown when the header is absent or invalid.
+- [x] Ensure a later 429 extends, but never shortens, an active cooldown.
+- [x] Preserve fractional token refill time and use monotonic time for rate calculations.
+- [x] Keep custom REST limiter settings isolated for backwards compatibility.
+- [x] Add focused tests for coordinator sharing/isolation, fractional refill, cooldown extension, Retry-After parsing, and lookup 429 handling.
+
+## Remaining validation and integration work
+
+- [ ] Run the complete upstream test suite and lint/type checks on this branch; record actual results here.
+- [ ] Verify the aiohttp WebSocket handshake 429 path with a mocked `WSServerHandshakeError`, including `Retry-After`.
+- [ ] Wire a stable `egress_id` from the Home Assistant integration's WARP/direct route configuration into `ConnectionContextBuilder`. Do not use a raw secret or transient IP as the identifier.
+- [ ] Add an integration test proving two HAP contexts on the same egress share throttling while a context on another egress proceeds independently.
+- [ ] Validate cancellation and shutdown behavior while async callers are waiting for cooldown or tokens.
+- [ ] Rebase against the latest upstream release and submit generic, independently useful changes upstream where appropriate.
+- [ ] Validate on Home Assistant OS with the actual WARP routing topology before replacing the released dependency.
+
+## Explicit limitations
+
+- [ ] Cross-process or cross-host coordination is not implemented. The registry is process-local. Multiple hosts sharing one NAT/WARP public IP still need a shared external coordinator (for example Redis or a local gateway service).
+- [ ] Do not automatically replay REST actions after a 429. Edge-triggered actions may not be idempotent.
+- [ ] Do not assume Homematic provides `Retry-After`; only use it when the response actually includes a valid value.
+- [ ] No live-cloud request should be sent solely to provoke a 429 during validation.
+
+## Design notes
+
+- `egress_id` is an opaque caller-supplied key. All clients that share one public egress must use the same value.
+- The default `None` value maps to the legacy process-wide default coordinator for backwards compatibility.
+- The 900-second fallback remains a conservative existing policy, not a measured server guarantee.
